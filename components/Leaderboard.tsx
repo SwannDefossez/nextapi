@@ -17,14 +17,6 @@ function formatNumber(n: number): string {
   return n.toString();
 }
 
-const RANK_STYLES: Record<number, string> = {
-  1: "text-yellow-400",
-  2: "text-slate-300",
-  3: "text-amber-600",
-};
-
-
-
 export default function Leaderboard() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,17 +53,13 @@ export default function Leaderboard() {
         </p>
       ) : (
         <ol className="flex flex-wrap gap-6">
-          {entries.map((entry) => (
+          {entries.map((entry, index) => (
             <li
               key={entry.rank}
               className="flex items-center gap-3 max-w-[20rem] rounded-lg border border-slate-700/40 bg-slate-800/50 px-4 py-3"
             >
-              <span
-                className={`w-8 text-center text-lg font-black ${
-                  RANK_STYLES[entry.rank] ?? "text-slate-500"
-                }`}
-              >
-                {`#${entry.rank}`}
+              <span className="w-8 text-center text-lg font-black text-slate-500">
+                {index + 1}
               </span>
 
               <span className="flex-1 truncate font-semibold text-white">
@@ -79,12 +67,10 @@ export default function Leaderboard() {
               </span>
 
               <div className="text-right">
-                <p className="font-bold text-cyan-300">
-                  {formatNumber(entry.totalEarned)}
+                <p className="font-bold ml-6 text-slate-500 flex gap-2">
+                  total énergie : <p className="text-red-300">{formatNumber(entry.totalEarned)}</p>
                 </p>
-                <p className="text-xs text-slate-500">
-                  {formatNumber(entry.score)} en banque
-                </p>
+              
               </div>
             </li>
           ))}
