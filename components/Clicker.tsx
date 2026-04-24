@@ -14,23 +14,20 @@ type UpgradeType = "pointsPerClick" | "autoClickers";
 
 const UPGRADE_CONFIG: Record<
   UpgradeType,
-  { label: string; description: string; baseCost: number; emoji: string }
+  { label: string; description: string; baseCost: number }
 > = {
   pointsPerClick: {
     label: "Extracteur amélioré",
     description: "+1 énergie par clic",
     baseCost: 50,
-    emoji: "⚡",
   },
   autoClickers: {
     label: "Drone spatial",
     description: "+1 énergie / seconde",
     baseCost: 100,
-    emoji: "🤖",
   },
 };
 
-/** Coût exponentiel d'une amélioration selon le niveau actuel */
 function upgradeCost(type: UpgradeType, currentLevel: number): number {
   const base = UPGRADE_CONFIG[type].baseCost;
   return Math.floor(base * Math.pow(1.5, currentLevel));
@@ -81,7 +78,6 @@ export default function Clicker() {
     load();
   }, []);
 
-  // --- Auto-clickers (interval) ---
   useEffect(() => {
     if (!loaded) return;
     if (game.autoClickers === 0) return;
@@ -97,7 +93,6 @@ export default function Clicker() {
     return () => clearInterval(interval);
   }, [game.autoClickers, loaded]);
 
-  // --- Auto-save toutes les 15 secondes ---
   const save = useCallback(async () => {
     setSaving(true);
     await fetch("/api/game/save", {
@@ -109,13 +104,42 @@ export default function Clicker() {
     setLastSaved(new Date());
   }, []);
 
+  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const scheduleSave = useCallback(() => {
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = setTimeout(() => {
+      save();
+    }, 2000);
+  }, [save]);
+
   useEffect(() => {
     if (!loaded) return;
-    const interval = setInterval(save, 15_000);
-    return () => clearInterval(interval);
+
+    const saveOnClose = () => {
+      fetch("/api/game/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(gameRef.current),
+        keepalive: true,
+      }).catch(() => {});
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") saveOnClose();
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("beforeunload", saveOnClose);
+
+    const safetyInterval = setInterval(save, 60_000);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("beforeunload", saveOnClose);
+      clearInterval(safetyInterval);
+    };
   }, [loaded, save]);
 
-  // --- Clic principal ---
   function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -139,9 +163,9 @@ export default function Clicker() {
     setTimeout(() => {
       setFloatingNumbers((prev) => prev.filter((n) => n.id !== id));
     }, 900);
+    scheduleSave();
   }
 
-  // --- Achat d'amélioration ---
   function buyUpgrade(type: UpgradeType) {
     const currentLevel =
       type === "pointsPerClick" ? game.pointsPerClick - 1 : game.autoClickers;
@@ -159,6 +183,7 @@ export default function Clicker() {
       autoClickers:
         type === "autoClickers" ? prev.autoClickers + 1 : prev.autoClickers,
     }));
+    scheduleSave();
   }
 
   if (!loaded) {
@@ -176,9 +201,6 @@ export default function Clicker() {
     <div className="flex flex-row gap-6">
       <section className="relative min-w-[50vw] overflow-hidden rounded-xl border border-cyan-300/30 bg-slate-900/80 p-8 text-center shadow-2xl shadow-cyan-500/10">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#38bdf811,transparent_70%)]" />
-        <p className="relative text-xs font-semibold uppercase tracking-widest text-cyan-400">
-          ⚡ Énergie spatiale accumulée
-        </p>
         <p className="relative mt-3 text-7xl font-black tabular-nums text-white">
           {formatNumber(game.score)}
         </p>
@@ -195,7 +217,7 @@ export default function Clicker() {
               clickEffect ? "scale-95 shadow-cyan-300/60" : "scale-100"
             }`}
           >
-            ⚡
+         
             {floatingNumbers.map((n) => (
               <span
                 key={n.id}
@@ -208,62 +230,37 @@ export default function Clicker() {
           </button>
         </div>
 
-        {/* Sauvegarder manuellement */}
-        <div className="relative mt-6 flex items-center justify-center gap-3">
-          <button
-            id="btn-save"
-            onClick={save}
-            disabled={saving}
-            className="rounded border border-slate-600 px-4 py-1.5 text-xs text-slate-300 transition hover:border-cyan-300 hover:text-cyan-300 disabled:opacity-50"
-          >
-            {saving ? "Sauvegarde…" : "💾 Sauvegarder"}
-          </button>
-          {lastSaved && (
-            <span className="text-xs text-slate-500">
-              Sauvegardé à{" "}
-              {lastSaved.toLocaleTimeString("fr-FR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </span>
-          )}
-        </div>
+       
       </section>
       <div className="w-full flex flex-col justify-between">
-        {/* Stats */}
         <section className="flex h-fit gap-3">
           {[
             {
               label: "Total clics",
               value: formatNumber(game.totalClicks),
-              icon: "🖱️",
             },
             {
               label: "Total gagné",
               value: formatNumber(game.totalEarned),
-              icon: "🌌",
             },
             {
               label: "Drones actifs",
               value: game.autoClickers.toString(),
-              icon: "🤖",
             },
           ].map((stat) => (
             <div
               key={stat.label}
               className="flex flex-col items-center gap-1 rounded-lg border border-slate-700/60 bg-slate-900/60 p-4 text-center"
             >
-              <span className="text-2xl">{stat.icon}</span>
               <span className="text-xl font-bold text-white">{stat.value}</span>
               <span className="text-xs text-slate-400">{stat.label}</span>
             </div>
           ))}
         </section>
 
-        {/* Upgrades */}
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-slate-400">
-            🛒 Améliorations
+            Améliorations
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {(Object.keys(UPGRADE_CONFIG) as UpgradeType[]).map((type) => {
@@ -287,12 +284,11 @@ export default function Clicker() {
                       : "border-slate-700/40 bg-slate-900/40 opacity-50 cursor-not-allowed"
                   }`}
                 >
-                  <span className="mt-0.5 text-3xl">{cfg.emoji}</span>
                   <div className="flex-1 min-w-0">
                     <p className="font-bold text-white">{cfg.label}</p>
                     <p className="text-xs text-slate-400">{cfg.description}</p>
                     <p className="mt-2 text-sm font-semibold text-cyan-300">
-                      {formatNumber(cost)} ⚡
+                      {formatNumber(cost)}
                     </p>
                   </div>
                   <div className="shrink-0 text-right">

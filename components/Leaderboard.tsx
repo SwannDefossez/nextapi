@@ -23,11 +23,7 @@ const RANK_STYLES: Record<number, string> = {
   3: "text-amber-600",
 };
 
-const RANK_EMOJI: Record<number, string> = {
-  1: "🥇",
-  2: "🥈",
-  3: "🥉",
-};
+
 
 export default function Leaderboard() {
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
@@ -44,7 +40,7 @@ export default function Leaderboard() {
     }
     load();
 
-    // Rafraîchir toutes les 30 secondes
+
     const interval = setInterval(load, 30_000);
     return () => clearInterval(interval);
   }, []);
@@ -52,7 +48,7 @@ export default function Leaderboard() {
   return (
     <section className="rounded-xl border border-slate-700/60 bg-slate-900/80 p-5">
       <h2 className="mb-4 text-sm font-semibold uppercase tracking-widest text-slate-400">
-        🏆 Leaderboard
+        Leaderboard
       </h2>
 
       {loading ? (
@@ -64,30 +60,27 @@ export default function Leaderboard() {
           Aucun score enregistré pour l&apos;instant.
         </p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-wrap gap-6">
           {entries.map((entry) => (
             <li
               key={entry.rank}
               className="flex items-center gap-3 max-w-[20rem] rounded-lg border border-slate-700/40 bg-slate-800/50 px-4 py-3"
             >
-              {/* Rang */}
               <span
                 className={`w-8 text-center text-lg font-black ${
                   RANK_STYLES[entry.rank] ?? "text-slate-500"
                 }`}
               >
-                {RANK_EMOJI[entry.rank] ?? `#${entry.rank}`}
+                {`#${entry.rank}`}
               </span>
 
-              {/* Nom */}
               <span className="flex-1 truncate font-semibold text-white">
                 {entry.name}
               </span>
 
-              {/* Score total */}
               <div className="text-right">
                 <p className="font-bold text-cyan-300">
-                  {formatNumber(entry.totalEarned)} ⚡
+                  {formatNumber(entry.totalEarned)}
                 </p>
                 <p className="text-xs text-slate-500">
                   {formatNumber(entry.score)} en banque
