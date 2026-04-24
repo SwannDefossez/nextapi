@@ -1,6 +1,5 @@
 "use client";
 
-import type { SubmitEvent } from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,22 +10,20 @@ export default function RegisterPage() {
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage("");
+    setLoading(true);
 
     const response = await fetch("/api/auth/register", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email,
-        name,
-        password,
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, name, password }),
     });
+
+    setLoading(false);
 
     if (!response.ok) {
       const data = await response.json();
@@ -44,57 +41,66 @@ export default function RegisterPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="relative flex w-full max-w-sm flex-col gap-5 rounded-lg border border-cyan-300/40 bg-slate-900/90 p-8 shadow-2xl shadow-cyan-500/20"
+        className="relative flex w-full max-w-sm flex-col gap-5 rounded-xl border border-cyan-300/30 bg-slate-900/90 p-8 shadow-2xl shadow-cyan-500/10"
       >
         <div>
-         
-          <h1 className="mt-2 text-3xl font-bold">Page register</h1>
-        
+            
+          <h1 className="mt-1 text-3xl font-bold">Créer un compte</h1>
         </div>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-200">
           Pseudo
           <input
-            className="rounded border border-slate-600 bg-slate-950 p-2 font-normal text-white outline-none focus:border-cyan-300"
+            id="input-name"
+            className="rounded-lg border border-slate-600 bg-slate-950 p-2.5 font-normal text-white outline-none transition focus:border-cyan-300"
             type="text"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            autoComplete="username"
+            onChange={(e) => setName(e.target.value)}
           />
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-200">
           Email
           <input
-            className="rounded border border-slate-600 bg-slate-950 p-2 font-normal text-white outline-none focus:border-cyan-300"
+            id="input-email"
+            className="rounded-lg border border-slate-600 bg-slate-950 p-2.5 font-normal text-white outline-none transition focus:border-cyan-300"
             type="email"
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            onChange={(e) => setEmail(e.target.value)}
           />
         </label>
 
         <label className="flex flex-col gap-1 text-sm font-medium text-slate-200">
           Mot de passe
           <input
-            className="rounded border border-slate-600 bg-slate-950 p-2 font-normal text-white outline-none focus:border-cyan-300"
+            id="input-password"
+            className="rounded-lg border border-slate-600 bg-slate-950 p-2.5 font-normal text-white outline-none transition focus:border-cyan-300"
             type="password"
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            onChange={(e) => setPassword(e.target.value)}
           />
         </label>
 
-        {message && <p className="text-sm text-red-300">{message}</p>}
+        {message && <p className="text-sm text-red-400">{message}</p>}
 
         <button
-          className="rounded bg-cyan-300 p-2.5 font-bold text-slate-950 hover:bg-cyan-200"
+          id="btn-submit-register"
+          className="rounded-lg bg-cyan-300 p-2.5 font-bold text-slate-950 transition hover:bg-cyan-200 disabled:opacity-60"
           type="submit"
+          disabled={loading}
         >
-          S&apos;enregistrer
+          {loading ? "Inscription…" : "S'enregistrer"}
         </button>
 
-          <Link className="font-bold text-cyan-300 hover:text-cyan-200" href="/login">
-            Page login
-          </Link>
-       
+        <Link
+          className="text-center text-sm font-medium text-slate-400 hover:text-cyan-300"
+          href="/login"
+        >
+          Login
+        </Link>
       </form>
     </main>
   );
