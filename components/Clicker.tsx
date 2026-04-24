@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 
 type GameState = {
   score: number;
@@ -18,13 +17,13 @@ const UPGRADE_CONFIG: Record<
   { label: string; description: string; baseCost: number }
 > = {
   pointsPerClick: {
-    label: "Extracteur amélioré",
-    description: "+1 énergie par clic",
+    label: "Extracteur ameliore",
+    description: "+1 energie par clic",
     baseCost: 50,
   },
   autoClickers: {
     label: "Drone spatial",
-    description: "+1 énergie / seconde",
+    description: "+1 energie / seconde",
     baseCost: 100,
   },
 };
@@ -34,137 +33,140 @@ function upgradeCost(type: UpgradeType, currentLevel: number): number {
   return Math.floor(base * Math.pow(1.5, currentLevel));
 }
 
-function formatNumber(n: number): string {
-  if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(1) + "G";
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + "K";
-  return n.toString();
+function formatNumber(value: number): string {
+  if (value >= 1_000_000_000) return (value / 1_000_000_000).toFixed(1) + "G";
+  if (value >= 1_000_000) return (value / 1_000_000).toFixed(1) + "M";
+  if (value >= 1_000) return (value / 1_000).toFixed(1) + "K";
+  return value.toString();
 }
 
+const initialGame: GameState = {
+  score: 0,
+  pointsPerClick: 1,
+  autoClickers: 0,
+  totalClicks: 0,
+  totalEarned: 0,
+};
+
 export default function Clicker() {
-  const [game, setGame] = useState<GameState>({
-    score: 0,
-    pointsPerClick: 1,
-    autoClickers: 0,
-    totalClicks: 0,
-    totalEarned: 0,
-  });
+  const [game, setGame] = useState(initialGame);
   const [loaded, setLoaded] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [lastSaved, setLastSaved] = useState<Date | null>(null);
-  const [clickEffect, setClickEffect] = useState(false);
-  const [floatingNumbers, setFloatingNumbers] = useState<
+  const [floatingScores, setFloatingScores] = useState<
     { id: number; value: number; x: number; y: number }[]
   >([]);
-  const floatingIdRef = useRef(0);
-  const gameRef = useRef(game);
-  // eslint-disable-next-line react-hooks/refs
-  gameRef.current = game;
 
   useEffect(() => {
-    async function load() {
-      const res = await fetch("/api/game/save");
-      if (res.ok) {
-        const data = await res.json();
-        setGame({
-          score: data.save.score,
-          pointsPerClick: data.save.pointsPerClick,
-          autoClickers: data.save.autoClickers,
-          totalClicks: data.save.totalClicks,
-          totalEarned: data.save.totalEarned,
-        });
+    async function loadGame() {
+      const response = await fetch("/api/game/save");
+
+      if (response.ok) {
+        const data = await response.json();
+        setGame(data.save);
       }
+
       setLoaded(true);
     }
-    load();
+
+    loadGame();
   }, []);
 
   useEffect(() => {
-    if (!loaded) return;
-    if (game.autoClickers === 0) return;
+    if (!loaded || game.autoClickers === 0) {
+      return;
+    }
 
     const interval = setInterval(() => {
-      setGame((prev) => ({
-        ...prev,
-        score: prev.score + prev.autoClickers,
-        totalEarned: prev.totalEarned + prev.autoClickers,
+      setGame((previousGame) => ({
+        ...previousGame,
+        score: previousGame.score + previousGame.autoClickers,
+        totalEarned: previousGame.totalEarned + previousGame.autoClickers,
       }));
     }, 1000);
 
     return () => clearInterval(interval);
   }, [game.autoClickers, loaded]);
 
-  const save = useCallback(async () => {
-    setSaving(true);
+  async function saveGame(gameToSave: GameState, keepalive = false) {
     await fetch("/api/game/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(gameRef.current),
+      body: JSON.stringify(gameToSave),
+      keepalive,
     });
-    setSaving(false);
-    setLastSaved(new Date());
-  }, []);
-
-  const saveTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const scheduleSave = useCallback(() => {
-    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-    saveTimeoutRef.current = setTimeout(() => {
-      save();
-    }, 2000);
-  }, [save]);
+  }
 
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded) {
+      return;
+    }
 
-    const saveOnClose = () => {
-      fetch("/api/game/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(gameRef.current),
-        keepalive: true,
-      }).catch(() => {});
-    };
+    const timeout = setTimeout(() => {
+      void saveGame(game);
+    }, 1500);
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") saveOnClose();
-    };
+    return () => clearTimeout(timeout);
+  }, [game, loaded]);
 
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+  useEffect(() => {
+    if (!loaded) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      void saveGame(game);
+    }, 30000);
+
+    return () => clearInterval(interval);
+  }, [game, loaded]);
+
+  useEffect(() => {
+    if (!loaded) {
+      return;
+    }
+
+    function saveBeforeLeaving() {
+      if (document.visibilityState === "hidden") {
+        void saveGame(game, true);
+      }
+    }
+
+    function saveOnClose() {
+      void saveGame(game, true);
+    }
+
+    document.addEventListener("visibilitychange", saveBeforeLeaving);
     window.addEventListener("beforeunload", saveOnClose);
 
-    const safetyInterval = setInterval(save, 60_000);
-
     return () => {
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("visibilitychange", saveBeforeLeaving);
       window.removeEventListener("beforeunload", saveOnClose);
-      clearInterval(safetyInterval);
     };
-  }, [loaded, save]);
+  }, [game, loaded]);
 
-  function handleClick(e: React.MouseEvent<HTMLButtonElement>) {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const id = ++floatingIdRef.current;
+  function handleClick(event: React.MouseEvent<HTMLButtonElement>) {
+    const button = event.currentTarget.getBoundingClientRect();
+    const x = event.clientX - button.left;
+    const y = event.clientY - button.top;
+    const scoreAdded = game.pointsPerClick;
+    const id = Date.now() + Math.random();
 
-    setGame((prev) => ({
-      ...prev,
-      score: prev.score + prev.pointsPerClick,
-      totalClicks: prev.totalClicks + 1,
-      totalEarned: prev.totalEarned + prev.pointsPerClick,
+    setGame((previousGame) => ({
+      ...previousGame,
+      score: previousGame.score + previousGame.pointsPerClick,
+      totalClicks: previousGame.totalClicks + 1,
+      totalEarned: previousGame.totalEarned + previousGame.pointsPerClick,
     }));
 
-    setClickEffect(true);
-    setTimeout(() => setClickEffect(false), 150);
-
-    setFloatingNumbers((prev) => [
-      ...prev,
-      { id, value: game.pointsPerClick, x, y },
+    setFloatingScores((previousScores) => [
+      ...previousScores,
+      { id, value: scoreAdded, x, y },
     ]);
+
     setTimeout(() => {
-      setFloatingNumbers((prev) => prev.filter((n) => n.id !== id));
+      setFloatingScores((previousScores) =>
+        previousScores.filter((score) => score.id !== id),
+      );
     }, 900);
-    scheduleSave();
   }
 
   function buyUpgrade(type: UpgradeType) {
@@ -172,19 +174,22 @@ export default function Clicker() {
       type === "pointsPerClick" ? game.pointsPerClick - 1 : game.autoClickers;
     const cost = upgradeCost(type, currentLevel);
 
-    if (game.score < cost) return;
+    if (game.score < cost) {
+      return;
+    }
 
-    setGame((prev) => ({
-      ...prev,
-      score: prev.score - cost,
+    setGame((previousGame) => ({
+      ...previousGame,
+      score: previousGame.score - cost,
       pointsPerClick:
         type === "pointsPerClick"
-          ? prev.pointsPerClick + 1
-          : prev.pointsPerClick,
+          ? previousGame.pointsPerClick + 1
+          : previousGame.pointsPerClick,
       autoClickers:
-        type === "autoClickers" ? prev.autoClickers + 1 : prev.autoClickers,
+        type === "autoClickers"
+          ? previousGame.autoClickers + 1
+          : previousGame.autoClickers,
     }));
-    scheduleSave();
   }
 
   if (!loaded) {
@@ -192,7 +197,7 @@ export default function Clicker() {
       <div className="flex min-h-[60vh] items-center justify-center text-slate-400">
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-cyan-300 border-t-transparent" />
-          <p className="text-sm">Chargement de la sauvegarde…</p>
+          <p className="text-sm">Chargement de la sauvegarde...</p>
         </div>
       </div>
     );
@@ -202,52 +207,41 @@ export default function Clicker() {
     <div className="flex flex-row gap-6">
       <section className="relative min-w-[50vw] overflow-hidden rounded-xl border border-cyan-300/30 bg-slate-900/80 p-8 text-center shadow-2xl shadow-cyan-500/10">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#38bdf811,transparent_70%)]" />
+
         <p className="relative mt-3 text-7xl font-black tabular-nums text-white">
           {formatNumber(game.score)}
         </p>
+
         <div className="relative mt-2 flex justify-center gap-6 text-sm text-slate-400">
           <span>{game.pointsPerClick} / clic</span>
-          {game.autoClickers > 0 && <span>{game.autoClickers} / seconde</span>}
+          <span>{game.autoClickers} / seconde</span>
         </div>
 
         <div className="relative mt-8">
           <button
             id="btn-extract"
             onClick={handleClick}
-            className={`relative mx-auto flex h-36 w-36 items-center justify-center rounded-full border-2 border-cyan-300/60 bg-gradient-to-br from-cyan-400 to-cyan-600 text-5xl font-black text-slate-950 shadow-lg shadow-cyan-500/30 transition-all duration-100 hover:from-cyan-300 hover:to-cyan-500 hover:shadow-cyan-400/50 active:scale-95 ${
-              clickEffect ? "scale-95 shadow-cyan-300/60" : "scale-100"
-            }`}
+            className="relative mx-auto flex h-36 w-36 items-center justify-center rounded-full border-2 border-cyan-300/60 bg-gradient-to-br from-cyan-400 to-cyan-600 text-3xl font-black text-slate-950 shadow-lg shadow-cyan-500/30 transition hover:from-cyan-300 hover:to-cyan-500 hover:shadow-cyan-400/50 active:scale-95"
           >
-         
-            {floatingNumbers.map((n) => (
+            {floatingScores.map((score) => (
               <span
-                key={n.id}
-                className="pointer-events-none absolute animate-float-up text-lg font-bold text-cyan-300"
-                style={{ left: n.x, top: n.y }}
+                key={score.id}
+                className="animate-float-up text-lg font-bold text-cyan-100"
+                style={{ left: score.x, top: score.y }}
               >
-                +{n.value}
+                +{score.value}
               </span>
             ))}
           </button>
         </div>
-
-       
       </section>
-      <div className="w-full flex flex-col justify-between">
+
+      <div className="flex w-full flex-col justify-between">
         <section className="flex h-fit gap-3">
           {[
-            {
-              label: "Total clics",
-              value: formatNumber(game.totalClicks),
-            },
-            {
-              label: "Total gagné",
-              value: formatNumber(game.totalEarned),
-            },
-            {
-              label: "Drones actifs",
-              value: game.autoClickers.toString(),
-            },
+            { label: "Total clics", value: formatNumber(game.totalClicks) },
+            { label: "Total gagne", value: formatNumber(game.totalEarned) },
+            { label: "Drones actifs", value: game.autoClickers.toString() },
           ].map((stat) => (
             <div
               key={stat.label}
@@ -261,11 +255,12 @@ export default function Clicker() {
 
         <section>
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-slate-400">
-            Améliorations
+            Ameliorations
           </h2>
+
           <div className="grid gap-3 sm:grid-cols-2">
             {(Object.keys(UPGRADE_CONFIG) as UpgradeType[]).map((type) => {
-              const cfg = UPGRADE_CONFIG[type];
+              const config = UPGRADE_CONFIG[type];
               const currentLevel =
                 type === "pointsPerClick"
                   ? game.pointsPerClick - 1
@@ -282,16 +277,19 @@ export default function Clicker() {
                   className={`flex items-start gap-4 rounded-xl border p-5 text-left transition-all ${
                     canAfford
                       ? "border-cyan-300/40 bg-slate-900/80 hover:border-cyan-300 hover:bg-slate-800/80"
-                      : "border-slate-700/40 bg-slate-900/40 opacity-50 cursor-not-allowed"
+                      : "cursor-not-allowed border-slate-700/40 bg-slate-900/40 opacity-50"
                   }`}
                 >
-                  <div className="flex-1 min-w-0">
-                    <p className="font-bold text-white">{cfg.label}</p>
-                    <p className="text-xs text-slate-400">{cfg.description}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold text-white">{config.label}</p>
+                    <p className="text-xs text-slate-400">
+                      {config.description}
+                    </p>
                     <p className="mt-2 text-sm font-semibold text-cyan-300">
                       {formatNumber(cost)}
                     </p>
                   </div>
+
                   <div className="shrink-0 text-right">
                     <span className="rounded bg-slate-700 px-2 py-0.5 text-xs text-slate-300">
                       Niv. {currentLevel}

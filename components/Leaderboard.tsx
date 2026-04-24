@@ -1,20 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { LeaderboardEntry } from "@/lib/leaderboard";
 
-type LeaderboardEntry = {
-  rank: number;
-  name: string;
-  totalEarned: number;
-  score: number;
-  lastPlayedAt: string;
-};
-
-function formatNumber(n: number): string {
-  if (n >= 1_000_000_000) return (n / 1_000_000_000).toFixed(1) + "G";
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + "M";
-  if (n >= 1_000) return (n / 1_000).toFixed(1) + "K";
-  return n.toString();
+function formatNumber(value: number): string {
+  if (value >= 1_000_000_000) return (value / 1_000_000_000).toFixed(1) + "G";
+  if (value >= 1_000_000) return (value / 1_000_000).toFixed(1) + "M";
+  if (value >= 1_000) return (value / 1_000).toFixed(1) + "K";
+  return value.toString();
 }
 
 export default function Leaderboard() {
@@ -22,19 +15,26 @@ export default function Leaderboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
-      const res = await fetch("/api/game/leaderboard");
-      if (res.ok) {
-        const data = await res.json();
-        setEntries(data.leaderboard);
-      }
+    const eventSource = new EventSource("/api/game/leaderboard/stream");
+
+    function handleLeaderboard(event: MessageEvent<string>) {
+      const leaderboard = JSON.parse(event.data) as LeaderboardEntry[];
+      setEntries(leaderboard);
       setLoading(false);
     }
-    load();
 
+    function handleError() {
+      setLoading(false);
+    }
 
-    const interval = setInterval(load, 30_000);
-    return () => clearInterval(interval);
+    eventSource.addEventListener("leaderboard", handleLeaderboard);
+    eventSource.addEventListener("error", handleError);
+
+    return () => {
+      eventSource.removeEventListener("leaderboard", handleLeaderboard);
+      eventSource.removeEventListener("error", handleError);
+      eventSource.close();
+    };
   }, []);
 
   return (
@@ -49,14 +49,14 @@ export default function Leaderboard() {
         </div>
       ) : entries.length === 0 ? (
         <p className="py-6 text-center text-sm text-slate-500">
-          Aucun score enregistré pour l&apos;instant.
+          Aucun score enregistre pour l&apos;instant.
         </p>
       ) : (
         <ol className="flex flex-wrap gap-6">
           {entries.map((entry, index) => (
             <li
-              key={entry.rank}
-              className="flex items-center gap-3 max-w-[20rem] rounded-lg border border-slate-700/40 bg-slate-800/50 px-4 py-3"
+              key={`${entry.rank}-${entry.name}`}
+              className="flex max-w-[20rem] items-center gap-3 rounded-lg border border-slate-700/40 bg-slate-800/50 px-4 py-3"
             >
               <span className="w-8 text-center text-lg font-black text-slate-500">
                 {index + 1}
@@ -67,10 +67,12 @@ export default function Leaderboard() {
               </span>
 
               <div className="text-right">
-                <p className="font-bold ml-6 text-slate-500 flex gap-2">
-                  total énergie : <p className="text-red-300">{formatNumber(entry.totalEarned)}</p>
+                <p className="ml-6 flex gap-2 font-bold text-slate-500">
+                  <span>Total energie :</span>
+                  <span className="text-red-300">
+                    {formatNumber(entry.totalEarned)}
+                  </span>
                 </p>
-              
               </div>
             </li>
           ))}

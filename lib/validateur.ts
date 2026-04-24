@@ -1,11 +1,9 @@
 import { z } from "zod";
 
 export const registerSchema = z.object({
-  email: z.email("Email ou mot de passe invalide").toLowerCase(),
+  email: z.email("Email invalide").toLowerCase(),
   name: z.string().optional(),
-  password: z
-    .string()
-    .min(1, "minimum 1 charactères"),
+  password: z.string().min(1, "Minimum 1 caractere"),
 });
 
 export const loginSchema = z.object({
@@ -21,11 +19,6 @@ export const gameSaveSchema = z.object({
   totalEarned: z.number().int().min(0),
 });
 
-export const upgradeSchema = z.object({
-  type: z.enum(["pointsPerClick", "autoClickers"]),
-});
-
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type GameSaveInput = z.infer<typeof gameSaveSchema>;
-export type UpgradeInput = z.infer<typeof upgradeSchema>;

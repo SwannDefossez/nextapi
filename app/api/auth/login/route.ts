@@ -16,13 +16,19 @@ export async function POST(request: Request) {
   const user = await prisma.user.findUnique({ where: { email } });
 
   if (!user) {
-    return NextResponse.json({ message: "Identifiants invalides" }, { status: 400 });
+    return NextResponse.json(
+      { message: "Identifiants invalides" },
+      { status: 400 }
+    );
   }
 
   const passwordOk = await checkPassword(password, user.password);
 
   if (!passwordOk) {
-    return NextResponse.json({ message: "Identifiants invalides" }, { status: 400 });
+    return NextResponse.json(
+      { message: "Identifiants invalides" },
+      { status: 400 }
+    );
   }
 
   await createSession(user.id);

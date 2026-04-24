@@ -8,7 +8,7 @@ export async function POST(request: Request) {
   const result = registerSchema.safeParse(body);
 
   if (!result.success) {
-    return NextResponse.json({ message: "erreur dans le post (register)" }, { status: 400 });
+    return NextResponse.json({ message: "Donnees invalides" }, { status: 400 });
   }
 
   const { email, name, password } = result.data;
