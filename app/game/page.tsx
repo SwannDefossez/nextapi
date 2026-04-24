@@ -48,6 +48,8 @@ export default function GamePage() {
     <main className="relative min-h-screen overflow-hidden bg-slate-950 px-4 py-6 text-white sm:px-6 sm:py-8">
       {/* Background effects */}
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,#38bdf822,transparent_30%),radial-gradient(circle_at_80%_30%,#a855f722,transparent_30%),radial-gradient(circle_at_50%_80%,#22c55e15,transparent_30%)]" />
+      <div className="pointer-events-none absolute left-1/4 top-1/4 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-500/10 blur-3xl animate-blob" />
+      <div className="pointer-events-none absolute bottom-1/4 right-1/4 h-64 w-64 translate-x-1/2 translate-y-1/2 rounded-full bg-violet-500/10 blur-3xl animate-blob [animation-delay:2s]" />
       <div className="absolute inset-0 bg-[linear-gradient(#ffffff0a_1px,transparent_1px),linear-gradient(90deg,#ffffff0a_1px,transparent_1px)] bg-[size:64px_64px]" />
 
       <div className="relative mx-auto flex flex-col gap-6">

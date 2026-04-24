@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+@theme {
+  --animate-blob: blob 15s infinite ease-in-out;
+}
+
+@keyframes blob {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+  }
+  33% {
+    transform: translate(10px, -15px) scale(1.02);
+  }
+  66% {
+    transform: translate(-10px, 10px) scale(0.98);
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+  }
+}
+
 @keyframes float-up {
   0% {
     opacity: 1;
