@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useState } from "react";
@@ -47,6 +48,9 @@ const initialGame: GameState = {
   totalClicks: 0,
   totalEarned: 0,
 };
+
+const SPACE_BACKGROUND_URL =
+  "https://assets.science.nasa.gov/dynamicimage/assets/science/missions/hubble/releases/2001/04/STScI-01EVT9N2292AVZPW5P6GEBRYVB.jpg?crop=faces%2Cfocalpoint&fit=clip&h=911&w=728";
 
 export default function Clicker() {
   const [game, setGame] = useState(initialGame);
@@ -206,7 +210,15 @@ export default function Clicker() {
   return (
     <div className="flex flex-row gap-6">
       <section className="relative min-w-[50vw] overflow-hidden rounded-xl border border-cyan-300/30 bg-slate-900/80 p-8 text-center shadow-2xl shadow-cyan-500/10">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#38bdf811,transparent_70%)]" />
+        <img
+          src={SPACE_BACKGROUND_URL}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full scale-110 object-cover opacity-10"
+          style={{ imageRendering: "pixelated" }}
+        />
+        <div className="absolute inset-0 bg-slate-950/70" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,#38bdf822,transparent_70%)]" />
 
         <p className="relative mt-3 text-7xl font-black tabular-nums text-white">
           {formatNumber(game.score)}
@@ -241,7 +253,14 @@ export default function Clicker() {
           {[
             { label: "Total clics", value: formatNumber(game.totalClicks) },
             { label: "Total gagne", value: formatNumber(game.totalEarned) },
-            { label: "Drones actifs", value: game.autoClickers.toString() },
+            {
+              label: "Nombre d'energie par clic achetee",
+              value: Math.max(0, game.pointsPerClick - 1).toString(),
+            },
+            {
+              label: "Nombre d'energie par seconde achetee",
+              value: game.autoClickers.toString(),
+            },
           ].map((stat) => (
             <div
               key={stat.label}
