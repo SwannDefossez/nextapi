@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { sendLeaderboardUpdate } from "@/lib/leaderboard-events";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { gameSaveSchema } from "@/lib/validateur";
@@ -61,8 +60,6 @@ export async function POST(request: Request) {
       totalEarned,
     },
   });
-
-  await sendLeaderboardUpdate();
 
   return NextResponse.json({ save });
 }

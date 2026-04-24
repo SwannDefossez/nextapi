@@ -17,13 +17,13 @@ const UPGRADE_CONFIG: Record<
   { label: string; description: string; baseCost: number }
 > = {
   pointsPerClick: {
-    label: "Extracteur ameliore",
-    description: "+1 energie par clic",
+    label: "+1 energie par clic",
+    description: "",
     baseCost: 50,
   },
   autoClickers: {
-    label: "Drone spatial",
-    description: "+1 energie / seconde",
+    label: "+1 energie / seconde",
+    description: "",
     baseCost: 100,
   },
 };

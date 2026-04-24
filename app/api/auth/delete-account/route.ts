@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { sendLeaderboardUpdate } from "@/lib/leaderboard-events";
 import { deleteSession, getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
@@ -14,7 +13,6 @@ export async function DELETE() {
     where: { id: user.id },
   });
 
-  await sendLeaderboardUpdate();
   await deleteSession();
 
   return NextResponse.json({ message: "Compte supprime" });

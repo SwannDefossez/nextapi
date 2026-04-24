@@ -15,25 +15,40 @@ export default function Leaderboard() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const eventSource = new EventSource("/api/game/leaderboard/stream");
+    let cancelled = false;
 
-    function handleLeaderboard(event: MessageEvent<string>) {
-      const leaderboard = JSON.parse(event.data) as LeaderboardEntry[];
-      setEntries(leaderboard);
-      setLoading(false);
+    async function loadLeaderboard() {
+      try {
+        const response = await fetch("/api/game/leaderboard", {
+          cache: "no-store",
+        });
+
+        if (!response.ok) {
+          throw new Error("Impossible de charger le leaderboard");
+        }
+
+        const data = (await response.json()) as {
+          leaderboard: LeaderboardEntry[];
+        };
+
+        if (!cancelled) {
+          setEntries(data.leaderboard);
+        }
+      } catch {
+        if (!cancelled) {
+          setEntries([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
     }
 
-    function handleError() {
-      setLoading(false);
-    }
-
-    eventSource.addEventListener("leaderboard", handleLeaderboard);
-    eventSource.addEventListener("error", handleError);
+    void loadLeaderboard();
 
     return () => {
-      eventSource.removeEventListener("leaderboard", handleLeaderboard);
-      eventSource.removeEventListener("error", handleError);
-      eventSource.close();
+      cancelled = true;
     };
   }, []);
 
